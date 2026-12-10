@@ -114,3 +114,7 @@ async for pedazo in manager.stream(mensajes, config):
   el valor de `temperature`, el cliente vuelve a intentar sin mandarlo y lo avisa por consola.
 - Los reintentos automáticos de los SDK están desactivados (`max_retries=0`), porque los
   maneja `AsyncLLMManager` y así no se acumulan.
+
+## Autor
+
+Matías de la Cerda · Coderhouse, comisión 102140
