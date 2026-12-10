@@ -16,6 +16,8 @@ Pre-entrega 1 · Coderhouse. Cliente asíncrono de LLM con una interfaz común p
 - **Errores controlados:** los errores de red, timeout, rate limit y 5xx se reintentan con
   espera exponencial (2 s, 4 s, ...). Los que no tienen arreglo (API key inválida, cuota
   agotada) se devuelven como mensaje. El programa nunca se corta.
+- **Tests:** 32 tests automáticos que cubren los cuatro puntos anteriores, sin llamar a
+  ninguna API real.
 
 ## Estructura
 
@@ -29,6 +31,38 @@ Pre-entrega 1 · Coderhouse. Cliente asíncrono de LLM con una interfaz común p
 | `cliente_mock.py` | `MockClient`: respuesta fija, para probar sin API key ni internet |
 | `manager.py` | `AsyncLLMManager`: elige el cliente según `LLM_PROVIDER` y maneja errores y reintentos |
 | `main.py` | Script de validación: pregunta "¿Qué es la entropía?" en modo normal y en streaming |
+| `tests/test_cliente.py` | Tests de validación, abstracción, streaming y manejo de errores |
+
+## Diseño
+
+```
+                 main.py
+                    │
+             AsyncLLMManager  ← lee LLM_PROVIDER, reintentos, timeout, errores controlados
+                    │
+             BaseLLMClient (ABC)
+        ┌───────────┼───────────┐
+  OpenAIClient  AnthropicClient  MockClient
+  (AsyncOpenAI) (AsyncAnthropic)  (sin API)
+```
+
+- `BaseLLMClient` define el contrato: `async def generate()` y `async def stream()`.
+  No se puede instanciar, y un cliente que no implemente los dos métodos tampoco.
+- `AsyncLLMManager` crea el cliente según `LLM_PROVIDER` (`get_client()` lo devuelve) y
+  expone `generate()` y `stream()` con el manejo de errores encima.
+
+### Qué pasa con cada error
+
+| Error | Qué hace |
+|---|---|
+| Rate limit (429), red caída, timeout, error 5xx | Reintenta hasta `MAX_RETRIES` veces esperando 2 s, 4 s, ... |
+| API key inválida, cuota agotada, pedido inválido | No reintenta (no serviría) y devuelve el mensaje |
+| Falla en el streaming antes del primer token | Reintenta igual que en `generate()` |
+| Falla en el streaming a mitad de la respuesta | Corta con `[stream interrumpido]` (reintentar duplicaría el texto) |
+| Cualquier otro error inesperado | Lo devuelve como mensaje: el programa no se corta |
+
+En `generate()` el error vuelve en `ModelResponse.error` (y `respuesta.ok` es `False`);
+en `stream()` llega como un último fragmento `[error] ...`.
 
 ## Instalación
 
@@ -89,6 +123,15 @@ Con una API key inválida, el programa no se corta:
 [error] API key inválida (AuthenticationError)
 ```
 
+## Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+No necesitan API keys ni internet: los errores de red, rate limit, key inválida y timeout
+se simulan con clientes falsos.
+
 ## Uso desde código
 
 ```python
@@ -109,7 +152,8 @@ async for pedazo in manager.stream(mensajes, config):
 ## Notas por proveedor
 
 - **Anthropic:** el mensaje `system` se manda aparte, no dentro de la lista de mensajes,
-  y no se envía `temperature` porque los modelos actuales de Anthropic no lo aceptan.
+  y no se envía `temperature` porque la versión actual del SDK de Anthropic ya no acepta
+  ese parámetro. `ModelConfig` la valida igual, porque OpenAI sí la usa.
 - **OpenAI:** algunos modelos solo aceptan la temperatura por defecto. Si la API rechaza
   el valor de `temperature`, el cliente vuelve a intentar sin mandarlo y lo avisa por consola.
 - Los reintentos automáticos de los SDK están desactivados (`max_retries=0`), porque los

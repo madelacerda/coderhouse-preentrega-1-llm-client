@@ -7,7 +7,11 @@ from schemas import ChatMessage, ModelConfig, ModelResponse
 
 
 class BaseLLMClient(ABC):
-    """Interfaz común: cualquier proveedor se usa igual."""
+    """Interfaz común: cualquier proveedor se usa igual.
+
+    No se puede instanciar directamente: cada proveedor (OpenAIClient,
+    AnthropicClient, MockClient) tiene que implementar generate() y stream().
+    """
 
     provider: str = "base"
 
@@ -16,9 +20,15 @@ class BaseLLMClient(ABC):
         self, messages: list[ChatMessage], config: ModelConfig
     ) -> ModelResponse:
         """Devuelve la respuesta completa de una vez."""
+        raise NotImplementedError
 
     @abstractmethod
-    def stream(
+    async def stream(
         self, messages: list[ChatMessage], config: ModelConfig
     ) -> AsyncIterator[str]:
-        """Devuelve la respuesta de a pedacitos (generador asíncrono de tokens)."""
+        """Generador asíncrono: devuelve los tokens a medida que llegan.
+
+        Se consume con:  async for pedazo in cliente.stream(...)
+        """
+        raise NotImplementedError
+        yield  # nunca se ejecuta: hace que este método sea un generador asíncrono

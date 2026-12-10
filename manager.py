@@ -8,6 +8,7 @@ Es la versión ampliada de la "fábrica" de la clase:
      corta prolijamente con un mensaje.
   4. Errores sin arreglo (API key inválida, cuota agotada, pedido mal armado) se
      devuelven como mensaje controlado: el programa nunca se corta.
+  5. Cualquier otro error inesperado también se devuelve como mensaje (último resguardo).
 """
 
 import asyncio
@@ -72,6 +73,10 @@ class AsyncLLMManager:
         self.timeout = timeout or settings.request_timeout
         self.client = self._crear_cliente()
 
+    def get_client(self) -> BaseLLMClient:
+        """Devuelve el cliente elegido según LLM_PROVIDER (sin el manejo de errores del manager)."""
+        return self.client
+
     def _crear_cliente(self) -> BaseLLMClient:
         if self.provider not in CLIENTES:
             opciones = ", ".join(CLIENTES)
@@ -102,6 +107,10 @@ class AsyncLLMManager:
                 await self._esperar_antes_de_reintentar(intento, error)
             except ERRORES_DEFINITIVOS as error:
                 return ModelResponse(provider=self.provider, error=describir_error(error))
+            except Exception as error:  # último resguardo: nada corta el programa
+                return ModelResponse(
+                    provider=self.provider, error=f"Error inesperado ({type(error).__name__}): {error}"
+                )
 
         return ModelResponse(
             provider=self.provider,
@@ -127,6 +136,9 @@ class AsyncLLMManager:
                 await self._esperar_antes_de_reintentar(intento, error)
             except ERRORES_DEFINITIVOS as error:
                 yield f"[error] {describir_error(error)}"
+                return
+            except Exception as error:  # último resguardo: nada corta el programa
+                yield f"[error] Error inesperado ({type(error).__name__}): {error}"
                 return
 
         yield f"[error] Sin respuesta tras {self.max_retries} intentos"

@@ -6,11 +6,14 @@ ValidationError antes de que llegue a la API.
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ChatMessage(BaseModel):
     """Un mensaje de la conversación."""
+
+    # extra="forbid": un campo mal escrito (ej. "contnet") da error en vez de ignorarse
+    model_config = ConfigDict(extra="forbid")
 
     role: Literal["system", "user", "assistant"]  # solo acepta estos 3 valores
     content: str = Field(min_length=1)  # el texto no puede estar vacío
@@ -18,6 +21,8 @@ class ChatMessage(BaseModel):
 
 class ModelConfig(BaseModel):
     """Configuración del modelo para una llamada."""
+
+    model_config = ConfigDict(extra="forbid")
 
     temperature: float = Field(default=0.7, ge=0, le=2)  # entre 0 y 2
     max_tokens: int = Field(default=300, gt=0)  # mayor que 0

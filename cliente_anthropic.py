@@ -28,8 +28,9 @@ class AnthropicClient(BaseLLMClient):
             "model": self.model,
             "messages": resto,
             "max_tokens": config.max_tokens,  # en Anthropic es obligatorio
-            # Igual que en el repo de la clase: no mandamos temperature porque
-            # los modelos actuales de Anthropic ya no lo aceptan.
+            # temperature NO se manda: la versión actual del SDK de Anthropic ya no
+            # acepta ese parámetro (lanza TypeError). ModelConfig la valida igual,
+            # y OpenAI sí la usa.
         }
         if system:
             pedido["system"] = system
