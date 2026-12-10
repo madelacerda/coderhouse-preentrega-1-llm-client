@@ -117,4 +117,4 @@ async for pedazo in manager.stream(mensajes, config):
 
 ## Autor
 
-Matías de la Cerda · Coderhouse, comisión 102140
+Matías de la Cerda · Coderhouse
